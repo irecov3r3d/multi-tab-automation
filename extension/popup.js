@@ -81,8 +81,8 @@ function updateTabsList(tabs) {
       <div class="tab-item">
         <div class="tab-icon">${icon}</div>
         <div class="tab-info">
-          <div class="tab-name">${name}</div>
-          <div class="tab-url">${truncateUrl(tab.url)}</div>
+          <div class="tab-name">${escapeHtml(name)}</div>
+          <div class="tab-url">${escapeHtml(truncateUrl(tab.url))}</div>
         </div>
         <div class="tab-status status-dot ${statusClass}"></div>
       </div>
@@ -98,6 +98,13 @@ function truncateUrl(url) {
   } catch {
     return url.slice(0, 30);
   }
+}
+
+function escapeHtml(text) {
+  if (typeof text !== 'string') return '';
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 // Listen for status updates
