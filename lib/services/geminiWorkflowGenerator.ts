@@ -6,9 +6,6 @@
 import { Node, Edge } from 'reactflow';
 import { WorkflowNodeData, AINodeData, ActionNodeData, ConditionNodeData, DataNodeData, OutputNodeData, AIPlatform, NodeCategory } from '@/components/workflow-builder/nodes/types';
 
-// Gemini API configuration
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
-
 interface GeneratedWorkflow {
   nodes: Node<WorkflowNodeData>[];
   edges: Edge[];
@@ -134,34 +131,29 @@ Respond with ONLY the JSON, no explanation.`;
 }
 
 /**
- * Call the Gemini API
+ * Call the internal proxy API for Gemini
  */
 async function callGeminiAPI(
   prompt: string,
   apiKey: string
 ): Promise<{ success: boolean; text?: string; error?: string }> {
   try {
-    const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
+    const response = await fetch('/api/workflow/generate', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        contents: [{
-          parts: [{ text: prompt }]
-        }],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 2048,
-        }
+        prompt,
+        userApiKey: apiKey,
       }),
     });
 
     if (!response.ok) {
-      const error = await response.json();
+      const errorData = await response.json();
       return {
         success: false,
-        error: error.error?.message || `API error: ${response.status}`
+        error: errorData.error || `API error: ${response.status}`
       };
     }
 

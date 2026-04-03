@@ -27,6 +27,8 @@ const MessageTypes = {
   EXECUTE_ACTION: 'execute-action',
   CHECK_STATUS: 'check-status',
   WAIT_FOR_RESPONSE: 'wait-for-response',
+  GET_SECRET: 'get-secret',
+  SET_SECRET: 'set-secret',
 
   // To App
   TAB_REGISTERED: 'tab-registered',
@@ -116,7 +118,19 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
 });
 
 async function handleExternalMessage(message, sender) {
-  console.log('[ONE-Hub Bridge] External message:', message.type);
+  // Security check: Origin is already restricted by manifest.json externally_connectable,
+  // but we add an extra layer of defense here.
+  const senderOrigin = sender.origin || (sender.url ? new URL(sender.url).origin : '');
+  const isAllowed = senderOrigin.startsWith('http://localhost') ||
+                    senderOrigin.startsWith('http://127.0.0.1') ||
+                    senderOrigin.endsWith('.vercel.app');
+
+  if (!isAllowed) {
+    console.error('[ONE-Hub Bridge] Unauthorized origin:', senderOrigin);
+    throw new Error('Unauthorized origin');
+  }
+
+  console.log('[ONE-Hub Bridge] External message:', message.type, 'from', senderOrigin);
 
   switch (message.type) {
     case 'connect':
@@ -176,6 +190,14 @@ async function handleAppMessage(message) {
 
       case MessageTypes.WAIT_FOR_RESPONSE:
         result = await waitForResponse(tabId, message.config);
+        break;
+
+      case MessageTypes.GET_SECRET:
+        result = await getSecret(message.key);
+        break;
+
+      case MessageTypes.SET_SECRET:
+        result = await setSecret(message.key, message.value);
         break;
 
       case MessageTypes.PING:
@@ -429,6 +451,26 @@ async function waitForResponse(tabId, config) {
     detected: result.detected,
     timestamp: Date.now(),
   };
+}
+
+// ============================================================================
+// SECURE STORAGE (Secrets)
+// ============================================================================
+
+async function getSecret(key) {
+  return new Promise((resolve) => {
+    chrome.storage.local.get([`secret_${key}`], (result) => {
+      resolve({ value: result[`secret_${key}`] });
+    });
+  });
+}
+
+async function setSecret(key, value) {
+  return new Promise((resolve) => {
+    chrome.storage.local.set({ [`secret_${key}`]: value }, () => {
+      resolve({ success: true });
+    });
+  });
 }
 
 // ============================================================================

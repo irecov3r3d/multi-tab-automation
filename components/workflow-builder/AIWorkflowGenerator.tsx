@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Loader2, Wand2, AlertCircle, CheckCircle, Key, X } from 'lucide-react';
 import { generateWorkflowFromDescription } from '@/lib/services/geminiWorkflowGenerator';
+import { extensionBridge } from '@/lib/services/extensionBridge';
 import { Node, Edge } from 'reactflow';
 import { WorkflowNodeData } from './nodes/types';
 
@@ -26,21 +27,49 @@ export default function AIWorkflowGenerator({ onWorkflowGenerated, onClose }: AI
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [showApiKeyInput, setShowApiKeyInput] = useState(false);
+  const [isSecurelyStored, setIsSecurelyStored] = useState(false);
 
-  // Load API key from localStorage on mount
+  // Load API key from secure storage or session storage on mount
   useEffect(() => {
-    const savedKey = localStorage.getItem('gemini_api_key');
-    if (savedKey) {
-      setApiKey(savedKey);
-    } else {
-      setShowApiKeyInput(true);
-    }
+    const loadApiKey = async () => {
+      // Try extension secure storage first
+      if (extensionBridge.isConnected()) {
+        const secureKey = await extensionBridge.getSecret('gemini_api_key');
+        if (secureKey) {
+          setApiKey(secureKey);
+          setIsSecurelyStored(true);
+          return;
+        }
+      }
+
+      // Fallback to sessionStorage (ephemeral)
+      const sessionKey = sessionStorage.getItem('gemini_api_key');
+      if (sessionKey) {
+        setApiKey(sessionKey);
+      } else {
+        setShowApiKeyInput(true);
+      }
+    };
+
+    loadApiKey();
   }, []);
 
-  // Save API key to localStorage when it changes
-  const handleSaveApiKey = () => {
+  // Save API key securely
+  const handleSaveApiKey = async () => {
     if (apiKey.trim()) {
-      localStorage.setItem('gemini_api_key', apiKey.trim());
+      const trimmedKey = apiKey.trim();
+
+      // Try to save in extension if connected
+      if (extensionBridge.isConnected()) {
+        const saved = await extensionBridge.setSecret('gemini_api_key', trimmedKey);
+        if (saved) {
+          setIsSecurelyStored(true);
+        }
+      }
+
+      // Always save to sessionStorage for the current session
+      sessionStorage.setItem('gemini_api_key', trimmedKey);
+
       setShowApiKeyInput(false);
       setError(null);
     }
@@ -161,7 +190,7 @@ export default function AIWorkflowGenerator({ onWorkflowGenerated, onClose }: AI
         <div className="flex items-center justify-between text-xs">
           <span className="text-green-400 flex items-center gap-1">
             <CheckCircle size={12} />
-            API key saved
+            {isSecurelyStored ? 'API key securely stored' : 'API key saved for session'}
           </span>
           <button
             onClick={() => setShowApiKeyInput(true)}

@@ -415,6 +415,37 @@ export class ExtensionBridge {
   }
 
   // ============================================================================
+  // SECURE STORAGE (Secrets)
+  // ============================================================================
+
+  async getSecret(key: string): Promise<string | null> {
+    try {
+      const response = await this.sendMessage({
+        type: 'get-secret',
+        key,
+      });
+      return response.value || null;
+    } catch (error) {
+      console.error('Failed to get secret from extension:', error);
+      return null;
+    }
+  }
+
+  async setSecret(key: string, value: string): Promise<boolean> {
+    try {
+      const response = await this.sendMessage({
+        type: 'set-secret',
+        key,
+        value,
+      });
+      return response.success;
+    } catch (error) {
+      console.error('Failed to set secret in extension:', error);
+      return false;
+    }
+  }
+
+  // ============================================================================
   // CONVENIENCE METHODS
   // ============================================================================
 
@@ -560,6 +591,19 @@ export class MockExtensionBridge extends ExtensionBridge {
       detected: true,
       duration: 2000,
     };
+  }
+
+  private mockSecrets: Record<string, string> = {};
+
+  async getSecret(key: string): Promise<string | null> {
+    console.log(`[Mock Bridge] Getting secret for key: ${key}`);
+    return this.mockSecrets[key] || null;
+  }
+
+  async setSecret(key: string, value: string): Promise<boolean> {
+    console.log(`[Mock Bridge] Setting secret for key: ${key}`);
+    this.mockSecrets[key] = value;
+    return true;
   }
 
   getRegisteredTabs(): TabInfo[] {
